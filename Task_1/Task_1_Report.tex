@@ -1,0 +1,179 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[margin=1in]{geometry}
+\usepackage{amsmath,amssymb}
+\usepackage{tikz}
+\usepackage[hidelinks]{hyperref}
+\setlength{\parskip}{4pt}
+\setlength{\parindent}{0pt}
+\pagestyle{plain}
+\usepackage{graphicx}
+\usepackage{float}
+\begin{document}
+
+\begin{center}
+{\LARGE\bfseries Problem Statement and MDP Formulation:\\[2pt]
+\emph{Integrated Architectures for Learning, Planning, and Reacting Based on Approximating Dynamic Programming}\par}
+\vspace{18pt}
+{\large Kumar Sonu}
+SC26M078\par
+
+\end{center}
+\vspace{-6pt}
+
+\section{The Problem Addressed by Sutton (1990):}
+Sutton shows how an agent can learn effective policy while interacting with an environment whose dynamics are not known accurately in advance. In the paper's maze task, the agent must navigate from a start cell to a goal. Initially, it does not know which actions lead to which states or which route is best. It must act, observe the next state and reward, and improve its policy from experience~\cite{sutton1990}.
+
+Three approaches are commonly considered separately:
+\begin{enumerate}
+  \item \textbf{Planning} (dynamic programming, DP) uses a model to improve behaviour, but depends on the model's accuracy and may require large computation.
+  \item \textbf{Reacting} uses a policy mapping the current situation to an action. It can act quickly, but a policy learned for one environment may perform poorly after the environment changes.
+  \item \textbf{Trial-and-error learning} improves behaviour from real interaction without requiring a complete model, but real experience can be costly and each step may update only a limited part of the agent's estimates.
+\end{enumerate}
+The paper's central focus is the \textbf{Dyna family of architectures}, which integrates learning, planning, and reacting. Real experience updates a learned world model; the model then generates hypothetical experience that can be used for additional learning. Sutton describes planning as trial-and-error learning from hypothetical experience.
+
+
+\subsection{Relaxation planning and the Dyna loop:}
+Dynamic programming does not check complete action sequences. Instead, it repeatedly updates state values using immediate rewards and the values of next states. Sutton calls this process \emph{relaxation planning}, where repeated one-step updates help estimate future rewards.
+
+The Dyna-PI inner loop is summarised as follows: \\(1) Choose a real or hypothetical experience\\ (2) Select a state, current for real       experience, or a previously visited for hypothetical experience\\(3) Select an action\\ (4) Obtain the next state and reward from the world or model\\(5) Update the model after real experience\\ (6) Update the evaluation function\\ (7) Update the policy and repeat.\\ In the experiments, each real step is followed by $k$ hypothetical steps. A hypothetical update is skipped when the model has no entry for the selected state--action pair.
+
+Only interaction with the real environment supplies new evidence about the model's accuracy. Planning(simulated experience) can accelerate learning, but an inaccurate model can also propagate errors. 
+
+\subsection{The Two Architectures:}
+\textbf{Dyna-PI (approximate policy iteration).} Dyna-PI maintains an evaluation function $e(s)$, action preferences $w(s,a)$ defining a stochastic policy, and a world model. The evaluation estimates the value of a state under the current policy, rather than directly estimating the optimal value. As the policy improves toward optimality, its evaluation approaches the optimal evaluation. Dyna-PI uses TD-like updates to evaluate the current policy and gradually improves it using sampled experience.
+
+\textbf{Dyna-Q (Q-learning with a model).} Dyna-Q maintains a single action-value table $Q(s,a)$, from which the state value is defined as $e(s)=\max_a Q(s,a)$. This removes the separate evaluation and policy-preference tables and the separate policy-update learning-rate parameter used by Dyna-PI. Q-learning can use a different action-selection rule during hypothetical experience: in Sutton's experiments, hypothetical actions are selected uniformly at random. Real actions are selected using Q-based action selection. The paper also discusses using an exploration bonus when choosing real actions in changing environments.
+
+\textbf{Changing environments.} When the environment changes, Dyna-PI may continue choosing an old action instead of exploring alternatives. Dyna-Q uses random hypothetical actions to help find new routes when a path is blocked. However, it may miss a newly available shortcut. Dyna-Q+ adds a bonus to actions that have not been tried for a long time, encouraging exploration and helping the agent discover shortcuts.
+
+\subsection{Mathematical Formulation:}
+For discount factor $0\le\gamma<1$, define the discounted return
+\[
+G_t=\sum_{k=0}^{\infty}\gamma^kR_{t+k+1},\qquad V^\pi(s)=\mathbb{E}_\pi[G_t\mid S_t=s],\qquad Q^\pi(s,a)=\mathbb{E}_\pi[G_t\mid S_t=s,A_t=a].
+\]
+For a known model, the Bellman optimality equation is
+\begin{equation}
+V^*(s)=\max_{a\in\mathcal A}\sum_{s'}P(s'\mid s,a)\big[R(s,a,s')+\gamma V^*(s')\big].
+\end{equation}
+For the Dyna-PI updates, with temporal-difference error $\delta$, evaluation step size $\beta$, and policy-preference step size $\alpha$:
+\begin{align}
+\delta&=r+\gamma e(s')-e(s), & e(s)&\leftarrow e(s)+\beta\delta,\\
+w(s,a)&\leftarrow w(s,a)+\alpha\delta, & \Pr(a\mid s)&=\frac{\exp(w(s,a))}{\sum_b\exp(w(s,b))}.
+\end{align}
+Dyna-Q uses the Q-learning update
+\begin{equation}
+Q(s,a)\leftarrow Q(s,a)+\beta\Big[r+\gamma\max_b Q(s',b)-Q(s,a)\Big].
+\end{equation}
+For Dyna-Q+, let $n(s,a)$ denote the number of time steps since $(s,a)$ was last tried in real experience. On hypothetical updates, the exploration bonus is added to the target:
+\begin{equation}
+Q(s,a)\leftarrow Q(s,a)+\beta\Big[r+\epsilon\sqrt{n(s,a)}+\gamma\max_b Q(s',b)-Q(s,a)\Big].
+\end{equation}
+The bonus is not added to real-experience updates. To let planning consider actions not yet tried in reality, the model is initialised to predict zero reward and no state change for such actions.
+
+
+
+\section{Simplified Problem as a Discrete MDP:}
+For Intermediate Task 1, the maze is treated as a \textbf{known model Markov Decision Process} and solved using value iteration. Unlike the original Dyna agent, the solver is given the transition and reward rules. The grid is finite, fully observable, and deterministic.
+
+\subsection{Maze and Coordinates:}
+The maze is a $6\times9$ grid. A cell is written $(i,j)$, where row $i\in\{1,\dots,6\}$ is counted from the top and column $j\in\{1,\dots,9\}$ from the left. The start is $s_0=(3,1)$, the goal location is $g=(1,9)$, and the barriers are
+\[
+B=\{(2,3),(3,3),(4,3),(1,8),(2,8),(3,8),(5,6)\}.
+\]
+Figure~1 reproduces the maze layout used for the implementation. The barriers form a three-cell wall in column 3, a three-cell wall in column 8 near the goal, and one block at $(5,6)$.
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.8\textwidth]{maze_task1.png}
+    \caption{The 6×9 maze used (S = start, G = goal, grey = barriers).}
+    \label{fig:sample-image}
+\end{figure}
+\subsection{Defining MDP:}
+The MDP is $\mathcal M=(\mathcal S,\mathcal A,P,R,\gamma)$. Its Markov property holds because the current cell and chosen action determine the next state.\\ In MDP, the agent occupies a state(s), chooses an action(a), receives a reward(r), and moves to a new state(s'). The transition model $P$ describes the next-state probabilities, while $R$ specifies the reward associated with a transition. The discount factor $\gamma$ controls how strongly future rewards contribute to the present value.
+
+\textbf{States:} We follow Sutton's reset convention: the goal is not represented as an occupied state. Entering the goal yields reward $+1$ and immediately resets the agent to $s_0$. Thus,
+\[
+\mathcal S=\{(i,j):1\le i\le6,\;1\le j\le9,\;(i,j)\notin B,\;(i,j)\neq g\},\qquad |\mathcal S|=54-7-1=46.
+\]
+\textbf{Actions:} The action set is $\mathcal A=\{\text{UP},\text{DOWN},\text{LEFT},\text{RIGHT}\}$. Let $T(s,a)$ be the cell reached by moving one step in the selected direction. If the move would leave the grid or enter a barrier, the agent stays in the current cell: $T(s,a)=s$.
+
+\textbf{Transitions and rewards:} Define the post-action state function,
+\[
+f(s,a)=\begin{cases}s_0,&T(s,a)=g,\\ T(s,a),&\text{otherwise,}\end{cases}
+\qquad
+R(s,a)=\begin{cases}+1,&T(s,a)=g,\\ 0,&\text{otherwise.}\end{cases}
+\]
+\textbf{The transition model is deterministic,} i.e $P(s'\mid s,a)=\mathbf 1[s'=f(s,a)]$. The reward test uses the cell reached before reset, so reward and transition are consistent. Because $(1,8)$ is a barrier, the only action that reaches the goal is UP from $(2,9)$.
+
+\textbf{Discount and objective:} We use $\gamma=0.9$, as in the paper, and seek a policy maximising expected discounted return:
+\[
+\pi^*\in\arg\max_\pi\ \mathbb E_\pi\Big[\sum_{t=0}^{\infty}\gamma^tR_{t+1}\Big].
+\]
+
+\subsection{Assumptions:}
+\begin{enumerate}
+  \item The state space is finite and fully observable.
+  \item The barriers, start, and goal are known and fixed.
+  \item Four discrete actions are available and invalid moves leave the agent in place.
+  \item Dynamics are deterministic and the transition and reward model is given to the solver. The original Dyna agent instead learns a model from interaction.
+  \item Rewards are sparse: $+1$ on entering the goal and $0$ otherwise; $\gamma=0.9$.
+  \item A tabular representation is used, with one value for each state.
+  \item The goal uses reset-to-start handling, not terminal-state handling. This convention is used consistently in the equations and implementation.
+\end{enumerate}
+
+\section{Solving the MDP by Value Iteration:}
+Under the deterministic model above, the Bellman optimality equation becomes
+\begin{equation}
+V^*(s)=\max_{a\in\mathcal A}\big[R(s,a)+\gamma V^*(f(s,a))\big].
+\end{equation}
+In particular, the value at the cell immediately below the goal is $V^*(2,9)=1+\gamma V^*(s_0)$, not simply 1, because the agent returns to the start after receiving the reward and continues accumulating discounted rewards.
+
+\textbf{Algorithm:} 
+
+1. Initialise: Set the value of every state to zero.
+
+2. Update state values: For each state, calculate its new value by considering all possible actions. For each action, add the immediate reward to the discounted value of the next state, then choose the maximum:
+   \[
+   V_{\text{new}}(s)=\max_{a\in A}
+   \left[R(s,a)+\gamma V(f(s,a))\right].
+   \]
+
+3. Repeat: Update all states using the previous iteration's values. Calculate the maximum change in any state value.
+
+4. Check convergence: If the maximum change is smaller than \(10^{-8}\), stop. Otherwise, repeat Step 2.
+
+5. Obtain the policy: For each state, choose the action that gives the highest value according to the same equation. If multiple actions give the same value, break ties using the fixed order UP, DOWN, LEFT, RIGHT.
+
+
+
+Because the Bellman optimality operator is a $\gamma$-contraction in the max norm, synchronous value iteration converges to its unique fixed point. 
+
+\subsection{Results:}
+Value iteration converged after 176 sweeps. The optimal route from $s_0$ to the goal takes 14 actions:
+\begin{center}\small
+$(3,1)\to(4,1)\to(5,1)\to(5,2)\to(5,3)\to(5,4)\to(4,4)\to(4,5)$\\
+$\to(4,6)\to(4,7)\to(4,8)\to(4,9)\to(3,9)\to(2,9)\to g.$
+\end{center}
+Figure~2 shows the computed state values and a greedy action for each non-barrier cell. Shaded cells are on the route above; grey cells are barriers. Other 14-action routes may also be optimal because some states have tied action values. The model (states, actions, $P$ and $R$) and the solver are implemented in Python in \texttt{maze\_mdp.py} and \texttt{value\_iteration.py}, which are submitted with this report.
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.8\textwidth]{value_policy_task1.png}
+    \caption{Optimal state values(top) and greedy policy (arrow) per cell; shaded cells lie on the optimal route; grey cells are barriers.}
+    \label{fig:value-policy}
+\end{figure}
+
+\textbf{Analytical Check:} Along the optimal 14-action cycle, the first reward arrives after 14 transitions, so
+\[
+V^*(s_0)=\gamma^{13}+\gamma^{14}V^*(s_0)\;\Longrightarrow\;V^*(s_0)=\frac{\gamma^{13}}{1-\gamma^{14}}=0.3296.
+\]
+Therefore, $V^*(2,9)=1+\gamma V^*(s_0)=1.2966$, matching the numerical values. Policy iteration could also solve this MDP by alternating policy evaluation and greedy policy improvement.
+
+\section{Conclusion:}
+Sutton's Dyna architecture integrates learning, planning, and reacting. Real experience updates a world model, which generates hypothetical experiences for additional learning. Dyna-PI approximates policy iteration, Dyna-Q combines Q-learning with a model, and Dyna-Q+ adds an exploration bonus for changing environments. Here, the maze is a 46-state deterministic MDP under Sutton's reset-to-start convention. 
+
+\begin{thebibliography}{9}
+\bibitem{sutton1990} R.~S. Sutton, ``Integrated Architectures for Learning, Planning, and Reacting Based on Approximating Dynamic Programming,'' in \emph{Proceedings of the Seventh International Conference on Machine Learning}, Austin, TX, 1990, pp.~216--224.
+\end{thebibliography}
+
+\end{document}
