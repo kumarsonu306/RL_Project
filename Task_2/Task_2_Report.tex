@@ -1,0 +1,97 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[margin=1in]{geometry}
+\usepackage{amsmath,amssymb}
+\usepackage[hidelinks]{hyperref}
+\setlength{\parskip}{4pt}
+\setlength{\parindent}{0pt}
+\pagestyle{plain}
+\usepackage{graphicx}
+\usepackage{float}
+\usepackage{booktabs}
+\begin{document}
+
+\begin{center}
+{\LARGE\bfseries Simulator of the Maze Navigation System:}\\[2pt]
+
+\vspace{18pt}
+{\large Kumar Sonu SC26M078}
+\end{center}
+\vspace{-6pt}
+
+\section{System Being Simulated:}
+The system to be controlled by reinforcement learning is the maze-navigation task of Sutton's paper~\cite{sutton1990}, the same system formulated as an MDP in Task 1. An agent moves in a $6\times9$ grid with four actions (UP, DOWN, LEFT, RIGHT), starts at $s_0=(3,1)$, and must reach the goal $g=(1,9)$. Seven cells are barriers: $(2,3),(3,3),(4,3),(1,8),(2,8),(3,8),(5,6)$.
+
+Unlike Task 1, where the transition and reward rules were handed to a solver, Task 2 builds the \emph{environment itself}. A learning agent can only interact with it by choosing an action and observing the result, which is the situation a Dyna agent faces. The simulator therefore produces an output run (a sample path) for any policy that maps a state to an action.
+
+\section{Implementation of the Simulator:}
+The simulator is the Python class \texttt{MazeEnv} in \texttt{maze\_simulator.py}.
+
+\textbf{Stored Quantities:} The class stores the grid size, the start cell, the goal cell, the list of barrier cells, the four actions with their row--column displacements, the current state, the time step counter, the total reward collected, and the number of completed trips to the goal.
+
+\textbf{Methods:}
+\begin{itemize}
+  \item \texttt{reset()} puts the agent at $s_0$ and clears the time, reward and trip counters.
+  \item \texttt{step(action)} applies one action and returns the new state and the reward. The agent moves one cell in the chosen direction. If the move would leave the grid or enter a barrier, it stays in place. If the move would enter the goal, the reward is $+1$ and the agent is sent straight to $s_0$ to begin the next trip; otherwise the reward is $0$. This is the reset-to-start convention used in Task 1 and in the paper (footnote~1 there).
+  \item \texttt{add\_barrier(cell)} and \texttt{remove\_barrier(cell)} change the maze during a run. They are not needed for Task~2 itself, but make it possible to reproduce the paper's blocking and shortcut experiments later.
+  \item \texttt{show()} prints the maze with the agent's position.
+\end{itemize}
+
+The environment is deterministic, as in the paper's basic experiment. It hides the transition rule from the agent: the policy sees only the state returned by \texttt{step}.
+
+\section{Sample Runs under Simple Policies}
+The script \texttt{run\_simulation.py} runs the simulator for 5000 time steps under two policies and records the path, the reward at every step, the cumulative reward, and the number of steps in each trip.
+
+\begin{enumerate}
+  \item \textbf{Random policy:} at every step an action is chosen uniformly at random (random seed 1).
+  \item \textbf{Fixed route policy:} the 14-action optimal route found by value iteration in Task 1 is repeated: DOWN, DOWN, RIGHT, RIGHT, RIGHT, UP, RIGHT, RIGHT, RIGHT, RIGHT, RIGHT, UP, UP, UP. This policy is used to validate the simulator.
+\end{enumerate}
+
+\subsection{Results}
+\begin{table}[H]
+\centering
+\begin{tabular}{lcc}
+\toprule
+ & Random policy & Fixed 14-action route\\
+\midrule
+Time steps simulated & 5000 & 5000\\
+Goal reached (total reward) & 5 & 357\\
+Steps per trip & 1230, 161, 774, 576, 1031 & 14 every trip\\
+Average steps per trip & 754.4 & 14\\
+\bottomrule
+\end{tabular}
+\caption{Results of the two sample runs.}
+\end{table}
+
+The first states of the random sample path are
+\begin{center}\small
+$(3,1),(4,1),(3,1),(3,1),(2,1),(2,2),(2,2),(2,2),(2,2),(3,2),\dots$
+\end{center}
+The repeated cells show actions that were blocked by the wall or the grid edge.
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.75\textwidth]{cumulative_reward.png}
+    \caption{Cumulative reward over 5000 time steps for the random policy and the fixed 14-action route.}
+    \label{fig:cumulative}
+\end{figure}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.8\textwidth]{random_visits.png}
+    \caption{Number of visits to each cell during the random-policy run (S = start, G = goal, \# = barrier).}
+    \label{fig:visits}
+\end{figure}
+
+\subsection{Interpretation and validation}
+The fixed route reaches the goal after exactly 14 steps on every trip, and $5000/14\approx357$ rewards are collected. This matches the optimal path length of 14 found in Task 1 and reported in the paper, so the simulator reproduces the MDP's transitions, barriers, reward and reset rule correctly.
+
+The random policy reaches the goal only 5 times in 5000 steps, about once per 750 steps, compared with once per 14 steps for the optimal route. Figure~2 shows why: the random agent keeps wandering near the start and the left wall (the most visited cells are $(4,1)$, $(3,1)$, $(2,1)$, $(3,2)$ and $(5,1)$), and rarely finds its way around the barriers to the goal. This is the baseline that the learning methods of the paper are intended to improve on.
+
+\section{Conclusion}
+A complete Python simulator of the paper's maze system has been implemented as an environment with \texttt{reset} and \texttt{step}, including the goal reward and reset-to-start rule, and it can generate sample paths for any policy. Runs with a random policy and with the Task~1 optimal route confirm that it behaves as the MDP predicts. This environment is the base on which model learning, planning and Dyna-style agents can be built in the following tasks.
+
+\begin{thebibliography}{9}
+\bibitem{sutton1990} R.~S. Sutton, ``Integrated Architectures for Learning, Planning, and Reacting Based on Approximating Dynamic Programming,'' in \emph{Proceedings of the Seventh International Conference on Machine Learning}, Austin, TX, 1990, pp.~216--224.
+\end{thebibliography}
+
+\end{document}
