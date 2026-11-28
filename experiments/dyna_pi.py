@@ -50,7 +50,7 @@ class DynaPI:
         self.e[x] += self.beta * td_error
 
         # Policy update (Step 7):
-        # w_{x,a} <- w_{x,a} + alpha * (r + gamma * e(y) - e(x))
+        # w_{x,a} <- w_{x,a} + alpha * (r + gamma * e(y) - e(x)) (this is the same naming used in paper)
         self.w[x][a] += self.alpha * td_error
 
     def plan(self):
