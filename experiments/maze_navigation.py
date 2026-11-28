@@ -1,0 +1,58 @@
+# maze_navigation.py
+
+class NavigationMaze:
+    """6x9 navigation maze from Sutton (1990), Section 3 / Figure 3."""
+
+    UP, DOWN, RIGHT, LEFT = 0, 1, 2, 3
+    ACTIONS = [UP, DOWN, RIGHT, LEFT]
+    ACTION_DELTAS = {
+        UP: (-1, 0),
+        DOWN: (1, 0),
+        RIGHT: (0, 1),
+        LEFT: (0, -1),
+    }
+
+    def __init__(self):
+        self.rows = 6
+        self.cols = 9
+        self.start = (2, 0)
+        self.goal = (0, 8)
+        self.walls = {
+            (1, 2), (2, 2), (3, 2),
+            (4, 5),
+            (0, 7), (1, 7), (2, 7),
+        }
+
+        # Valid states (walls are unreachable; goal is never entered per Footnote 1)
+        self.states = [
+            (r, c)
+            for r in range(self.rows)
+            for c in range(self.cols)
+            if (r, c) not in self.walls and (r, c) != self.goal
+        ]
+        self.state = self.start
+
+    def reset(self):
+        self.state = self.start
+        return self.state
+
+    def transition(self, state, action):
+        """Pure transition function: returns (next_state, reward, done)."""
+        dr, dc = self.ACTION_DELTAS[action]
+        nr, nc = state[0] + dr, state[1] + dc
+
+        # Stay in place if hitting a boundary or a wall
+        if not (0 <= nr < self.rows and 0 <= nc < self.cols) or (nr, nc) in self.walls:
+            return state, 0.0, False
+
+        # Reaching goal yields +1 and resets directly to start (Footnote 1)
+        if (nr, nc) == self.goal:
+            return self.start, 1.0, True
+
+        return (nr, nc), 0.0, False
+
+    def step(self, action):
+        """Advance the environment by one step from the current state."""
+        next_state, reward, done = self.transition(self.state, action)
+        self.state = next_state
+        return next_state, reward, done
